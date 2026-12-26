@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order containing PII, payment reference, and fulfillment state.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique human-readable order identifier (e.g., PX-4821)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the customer who placed the order."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Customer recipient full name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Customer contact email address."
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 300,
+          "description": "Delivery street address, city, and postal code."
+        },
+        "itemSummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500,
+          "description": "Compact summary of ordered products and pack sizes."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total number of units ordered (1-100)."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total order amount in USD (1-100000)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["bank_transfer", "upi", "card_preview"],
+          "description": "Selected payment method."
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Bank transfer UTR or payment reference submitted by the customer."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["awaiting_payment", "pending_verification", "verified", "issue_flagged"],
+          "description": "Current payment verification state."
+        },
+        "shipmentStatus": {
+          "type": "string",
+          "enum": ["placed", "payment_verification", "packed", "shipped", "out_for_delivery", "delivered"],
+          "description": "Current fulfillment and delivery stage."
+        },
+        "estimatedDelivery": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Estimated delivery window displayed to the buyer."
+        },
+        "carrierNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Latest shipping or verification update note from ProteinX."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was last updated."
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerId",
+        "customerName",
+        "customerEmail",
+        "shippingAddress",
+        "itemSummary",
+        "itemCount",
+        "totalAmount",
+        "paymentMethod",
+        "paymentRef",
+        "paymentStatus",
+        "shipmentStatus",
+        "estimatedDelivery",
+        "carrierNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackingRecord": {
+      "title": "TrackingRecord",
+      "description": "Public non-PII shipment tracking projection synced atomically with an order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "itemSummary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["bank_transfer", "upi", "card_preview"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["awaiting_payment", "pending_verification", "verified", "issue_flagged"]
+        },
+        "shipmentStatus": {
+          "type": "string",
+          "enum": ["placed", "payment_verification", "packed", "shipped", "out_for_delivery", "delivered"]
+        },
+        "estimatedDelivery": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "carrierNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "itemSummary",
+        "itemCount",
+        "totalAmount",
+        "paymentMethod",
+        "paymentStatus",
+        "shipmentStatus",
+        "estimatedDelivery",
+        "carrierNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Merchant-configured receiving bank account and UPI alias instructions for direct transfer checkout.",
+      "type": "object",
+      "properties": {
+        "accountHolder": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "routingOrIfsc": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "gatewayNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "accountHolder",
+        "bankName",
+        "accountNumber",
+        "routingOrIfsc",
+        "upiId",
+        "instructions",
+        "gatewayNote",
+        "configured",
+        "updatedAt",
+        "updatedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private customer orders containing PII, payment reference IDs, and owner-scoped access."
+    },
+    "/tracking/{orderId}": {
+      "schema": { "$ref": "#/entities/TrackingRecord" },
+      "description": "Non-PII order tracking lookup documents readable individually by Order ID."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Merchant payment transfer instructions (settingId: 'payment')."
+    }
+  }
+}

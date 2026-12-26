@@ -1,0 +1,6 @@
+{
+  "name": "ProteinX",
+  "description": "Funky, clean-label protein supplements and gourmet protein bars crafted for Gen Z.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

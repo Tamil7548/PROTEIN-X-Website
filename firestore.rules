@@ -1,0 +1,259 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'accounts.whitefield@spreehotel.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 32 && id.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidUid(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPaymentMethod(val) {
+      return val is string && val in ['bank_transfer', 'upi', 'card_preview'];
+    }
+
+    function isValidPaymentStatus(val) {
+      return val is string && val in ['awaiting_payment', 'pending_verification', 'verified', 'issue_flagged'];
+    }
+
+    function isValidShipmentStatus(val) {
+      return val is string && val in ['placed', 'payment_verification', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'orderId', 'ownerId', 'customerName', 'customerEmail', 'shippingAddress',
+        'itemSummary', 'itemCount', 'totalAmount', 'paymentMethod', 'paymentRef',
+        'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'orderId', 'ownerId', 'customerName', 'customerEmail', 'shippingAddress',
+        'itemSummary', 'itemCount', 'totalAmount', 'paymentMethod', 'paymentRef',
+        'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.orderId) &&
+      isValidUid(data.ownerId) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+      data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 &&
+      data.customerEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+      data.shippingAddress is string && data.shippingAddress.size() >= 6 && data.shippingAddress.size() <= 300 &&
+      data.itemSummary is string && data.itemSummary.size() >= 2 && data.itemSummary.size() <= 500 &&
+      data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
+      data.totalAmount is number && data.totalAmount >= 1 && data.totalAmount <= 100000 &&
+      isValidPaymentMethod(data.paymentMethod) &&
+      data.paymentRef is string && data.paymentRef.size() <= 80 &&
+      isValidPaymentStatus(data.paymentStatus) &&
+      isValidShipmentStatus(data.shipmentStatus) &&
+      data.estimatedDelivery is string && data.estimatedDelivery.size() <= 60 &&
+      data.carrierNote is string && data.carrierNote.size() <= 240 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTracking(data) {
+      return data.keys().hasAll([
+        'orderId', 'itemSummary', 'itemCount', 'totalAmount', 'paymentMethod',
+        'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'orderId', 'itemSummary', 'itemCount', 'totalAmount', 'paymentMethod',
+        'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.orderId) &&
+      data.itemSummary is string && data.itemSummary.size() >= 2 && data.itemSummary.size() <= 500 &&
+      data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
+      data.totalAmount is number && data.totalAmount >= 1 && data.totalAmount <= 100000 &&
+      isValidPaymentMethod(data.paymentMethod) &&
+      isValidPaymentStatus(data.paymentStatus) &&
+      isValidShipmentStatus(data.shipmentStatus) &&
+      data.estimatedDelivery is string && data.estimatedDelivery.size() <= 60 &&
+      data.carrierNote is string && data.carrierNote.size() <= 240 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll([
+        'accountHolder', 'bankName', 'accountNumber', 'routingOrIfsc',
+        'upiId', 'instructions', 'gatewayNote', 'configured', 'updatedAt', 'updatedBy'
+      ]) &&
+      data.keys().hasOnly([
+        'accountHolder', 'bankName', 'accountNumber', 'routingOrIfsc',
+        'upiId', 'instructions', 'gatewayNote', 'configured', 'updatedAt', 'updatedBy'
+      ]) &&
+      data.accountHolder is string && data.accountHolder.size() <= 120 &&
+      data.bankName is string && data.bankName.size() <= 120 &&
+      data.accountNumber is string && data.accountNumber.size() <= 60 &&
+      data.routingOrIfsc is string && data.routingOrIfsc.size() <= 40 &&
+      data.upiId is string && data.upiId.size() <= 100 &&
+      data.instructions is string && data.instructions.size() <= 500 &&
+      data.gatewayNote is string && data.gatewayNote.size() <= 300 &&
+      data.configured is bool &&
+      data.updatedAt is timestamp &&
+      isValidUid(data.updatedBy);
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidUid(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Private PII Orders Collection
+    match /orders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isVerifiedUser() && (
+        isAdmin() || existing().ownerId == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().paymentStatus in ['awaiting_payment', 'pending_verification'] &&
+        incoming().shipmentStatus in ['placed', 'payment_verification'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/tracking/$(orderId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().itemSummary == existing().itemSummary &&
+        incoming().itemCount == existing().itemCount &&
+        incoming().totalAmount == existing().totalAmount &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().paymentStatus in ['awaiting_payment', 'pending_verification', 'issue_flagged'] &&
+            existing().shipmentStatus in ['placed', 'payment_verification'] &&
+            incoming().paymentStatus == 'pending_verification' &&
+            incoming().shipmentStatus == 'payment_verification' &&
+            incoming().paymentRef.size() >= 4 &&
+            incoming().paymentRef.size() <= 80 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentRef', 'paymentStatus', 'shipmentStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Public Non-PII Tracking Lookup Projection
+    match /tracking/{orderId} {
+      // Exact Order ID lookup only; contains zero PII
+      allow get: if isValidId(orderId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidTracking(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().paymentStatus in ['awaiting_payment', 'pending_verification'] &&
+        incoming().shipmentStatus in ['placed', 'payment_verification'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+        getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/orders/$(orderId)).data.totalAmount == incoming().totalAmount &&
+        getAfter(/databases/$(database)/documents/orders/$(orderId)).data.paymentStatus == incoming().paymentStatus &&
+        getAfter(/databases/$(database)/documents/orders/$(orderId)).data.shipmentStatus == incoming().shipmentStatus;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidTracking(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().itemSummary == existing().itemSummary &&
+        incoming().itemCount == existing().itemCount &&
+        incoming().totalAmount == existing().totalAmount &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'shipmentStatus', 'estimatedDelivery', 'carrierNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().paymentStatus in ['awaiting_payment', 'pending_verification', 'issue_flagged'] &&
+            existing().shipmentStatus in ['placed', 'payment_verification'] &&
+            incoming().paymentStatus == 'pending_verification' &&
+            incoming().shipmentStatus == 'payment_verification' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'shipmentStatus', 'updatedAt'
+            ]) &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/orders/$(orderId)).data.paymentStatus == 'pending_verification' &&
+            getAfter(/databases/$(database)/documents/orders/$(orderId)).data.shipmentStatus == 'payment_verification'
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Merchant Bank Account / UPI Payment Instructions
+    match /settings/{settingId} {
+      allow get: if isVerifiedUser() && settingId == 'payment';
+      allow list: if false;
+
+      allow create, update: if isAdmin() &&
+        settingId == 'payment' &&
+        isValidPaymentSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedBy == request.auth.uid;
+
+      allow delete: if false;
+    }
+  }
+}
